@@ -122,6 +122,29 @@ textarea#src::placeholder{color:#7d7b75;white-space:pre-wrap;font-family:'Alef',
 .ch.nc{font-size:20px}
 .foot{direction:rtl;text-align:center;font-size:12px;color:#9a978e;margin-top:18px;font-family:'Alef',sans-serif}
 
+/* compare with source */
+.cmpbar{display:flex;justify-content:flex-end;margin:10px 0 -8px}
+.btn[aria-pressed="true"]{border-color:var(--tape);background:var(--tape-soft)}
+.cmp-on .wrap{max-width:1400px}
+.cmp-on .cmpgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+#srcView{display:none;background:#1b1c1f;border:1px solid #44474d;border-radius:4px;margin:22px 0 14px;max-height:85vh;overflow:auto;position:sticky;top:8px}
+.cmp-on #srcView{display:block}
+.src-tabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid #3a3d43;position:sticky;top:0;background:#1b1c1f;z-index:1}
+.src-tabs b{font-family:'Karantina',sans-serif;font-size:24px;line-height:1;margin-inline-end:auto}
+.src-tabs .seg button{min-height:32px;padding:4px 10px;font-size:14px}
+.src-lines{padding:10px 12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.5;white-space:pre;color:var(--stand-ink)}
+.src-lines div{min-height:1.5em;border-radius:2px;padding:0 3px}
+.src-lines .cl{color:#ffb38f;font-weight:700}
+.src-lines .hl{background:var(--tape-soft);box-shadow:inset 0 0 0 1px var(--tape)}
+.src-img img{display:block;width:100%;height:auto;background:#fff}
+.src-img img+img{margin-top:6px}
+.src-empty{padding:16px;color:var(--stand-dim);font-size:14px}
+@media (max-width:899px){
+  .cmp-on .cmpgrid{display:block}
+  .cmp-on #srcView{max-height:42vh;top:0;z-index:5;box-shadow:0 8px 18px rgba(0,0,0,.5);margin-bottom:8px}
+}
+@media print{#srcView,.cmpbar{display:none!important}}
+
 /* actions */
 .actions{display:flex;flex-wrap:wrap;gap:8px}
 .lib{list-style:none;margin:8px 0 0;padding:0}
@@ -210,9 +233,13 @@ textarea#src::placeholder{color:#7d7b75;white-space:pre-wrap;font-family:'Alef',
     <p class="hint">לחיצה על תיבה בדף פותחת עריכה: לשנות אקורד, לפצל, לחבר, למחוק, או לקבוע כמה תיבות לשורה הזו. לחיצה על שם חלק משנה את שמו.</p>
   </section>
 
-  <div class="sheet-shell">
-    <div class="tape-strip" aria-hidden="true"></div>
-    <div id="sheet"></div>
+  <div class="cmpbar"><button class="btn" id="cmpBtn" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/><path d="M5.5 8h3M5.5 11h3M15.5 8h3M15.5 11h3"/></svg>השווה למקור</button></div>
+  <div class="cmpgrid">
+    <aside id="srcView" aria-label="המקור"></aside>
+    <div class="sheet-shell">
+      <div class="tape-strip" aria-hidden="true"></div>
+      <div id="sheet"></div>
+    </div>
   </div>
 
   <section class="panel" aria-labelledby="h-out">
@@ -524,8 +551,62 @@ const $=s=>document.querySelector(s);
 const state={
   text:'', reversed:null, parsed:null, model:null,
   opts:{meter:'4/4',bpl:'auto',view:'compact',lang:'en',cols:4},
-  transpose:0, title:'', artist:'', key:'', feel:'', sel:null
+  transpose:0, title:'', artist:'', key:'', feel:'', sel:null, srcImgs:[]
 };
+let srcTab='img', srcKey='';
+function toDataURL(blob){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(blob);});}
+async function pdfPages(pdf,max,scale){
+  const out=[];
+  for(let n=1;n<=Math.min(pdf.numPages,max);n++){
+    const page=await pdf.getPage(n); const vp=page.getViewport({scale});
+    const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+    const ctx=c.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,c.width,c.height);
+    await page.render({canvasContext:ctx,viewport:vp}).promise;
+    out.push(await new Promise(r=>c.toBlob(r,'image/jpeg',0.85)));
+  }
+  return out;
+}
+function cmpOn(){return document.body.classList.contains('cmp-on');}
+function setCmp(on){
+  document.body.classList.toggle('cmp-on',on);
+  $('#cmpBtn').setAttribute('aria-pressed',String(on));
+  store('chart.cmp',on); srcKey=''; if(on) renderSrc();
+}
+function renderSrc(){
+  if(!cmpOn()) return;
+  const imgs=state.srcImgs||[];
+  if(!imgs.length) srcTab='text';
+  const k=state.text.length+'|'+state.text.slice(0,80)+'|'+imgs.length+'|'+srcTab+'|'+state.reversed;
+  if(k===srcKey) return; srcKey=k;
+  const v=$('#srcView');
+  let h='<div class="src-tabs"><b>המקור</b>';
+  if(imgs.length) h+='<div class="seg"><button data-t="img" aria-pressed="'+(srcTab==='img')+'">הדף המקורי</button><button data-t="text" aria-pressed="'+(srcTab==='text')+'">הטקסט שזוהה</button></div>';
+  h+='</div>';
+  if(!state.text.trim()&&!imgs.length){ v.innerHTML=h+'<div class="src-empty">אין עדיין מקור. הדבק שיר או העלה קובץ, והוא יופיע כאן ליד הצ\'ארט.</div>'; return; }
+  if(srcTab==='img'&&imgs.length){
+    h+='<div class="src-img">'+imgs.map((u,i)=>'<img src="'+u+'" alt="עמוד '+(i+1)+' של המקור">').join('')+'</div>';
+  } else {
+    const heb=Core.hasHebrew(state.text);
+    h+='<div class="src-lines">'+state.text.split(/\r?\n/).map(l=>{
+      const ft=l.trim().split(/\s+/)[0]||''; const isC=!/[\u0590-\u05FF]/.test(l)&&(Core.isChord(ft)||ft.startsWith('@'));
+      const dir=isC?((heb&&state.reversed)?'rtl':'ltr'):(heb?'rtl':'auto');
+      return '<div dir="'+dir+'"'+(isC?' class="cl"':'')+'>'+esc(l)+'</div>';
+    }).join('')+'</div>';
+  }
+  v.innerHTML=h;
+  v.querySelectorAll('.src-tabs button[data-t]').forEach(b=>b.onclick=()=>{srcTab=b.dataset.t;renderSrc();});
+}
+function highlightSrc(lyric){
+  if(!cmpOn()) return;
+  const v=$('#srcView'); v.querySelectorAll('.hl').forEach(x=>x.classList.remove('hl'));
+  if(!lyric) return;
+  const want=lyric.replace(/\s+/g,' ').trim();
+  const rows=[...v.querySelectorAll('.src-lines div')];
+  const i=rows.findIndex(d=>d.textContent.replace(/\s+/g,' ').trim()===want);
+  if(i<0) return;
+  rows[i].classList.add('hl'); if(i>0&&rows[i-1].classList.contains('cl')) rows[i-1].classList.add('hl');
+  const top=(i>0?rows[i-1]:rows[i]).offsetTop; v.scrollTop=Math.max(0,top-v.clientHeight/3);
+}
 let sampleNS=null, downloadsNS=null, mcpNS=null;
 function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
@@ -624,7 +705,7 @@ function render(){
   $('#png').hidden=!(has&&window.html2canvas);
   if(!has){
     sh.innerHTML='<div class="empty"><svg viewBox="0 0 120 60"><path d="M4 12h112M4 24h112M4 36h112M4 48h112"/><path d="M30 6v48M60 6v48M90 6v48" stroke-width="2.4"/></svg>הדף ריק. הדבק שיר למעלה, צלם דף, או טען קובץ,<br>ולחץ "הפוך לצ\'ארט".</div>';
-    return;
+    renderSrc(); return;
   }
   const M=state.model, L=state.opts.lang, cols=state.opts.cols;
   const secById=Object.fromEntries(M.sections.map(s=>[s.id,s]));
@@ -672,6 +753,7 @@ function render(){
   });
   h+='<div class="foot">צ\'ארט · בועז ברקת</div>';
   sh.innerHTML=h;
+  renderSrc();
   sh.querySelectorAll('.bar').forEach(b=>b.onclick=()=>openBar(b.dataset.sec,+b.dataset.gi,+b.dataset.ri,+b.dataset.bi));
   sh.querySelectorAll('.sec-label').forEach(b=>b.onclick=()=>openSec(b.dataset.sec));
   sh.querySelectorAll('[contenteditable]').forEach(el=>{
@@ -700,6 +782,7 @@ function openBar(sid,gi,ri,bi){
   state.sel={sec:sid,gi,ri,bi}; render();
   const sec=secById(sid), g=sec.groups[gi], row=g.rows[ri], bar=row.bars[bi];
   const isPos=row.src&&row.src.kind==='pos';
+  highlightSrc(isPos?row.src.lyric:null);
   const nNow=row.bars.length;
   $('#edTitle').textContent='תיבה '+(bi+1)+' · '+Core.labelOf(sec,state.opts.lang);
   $('#edBody').innerHTML=
@@ -794,10 +877,10 @@ function wire(){
   seg('#cols','cols',render);
   const tr=d=>{state.transpose=Math.max(-11,Math.min(11,state.transpose+d));$('#trOut').textContent=(state.transpose>0?'+':'')+state.transpose;render();autosave();};
   $('#trDown').onclick=()=>tr(-1); $('#trUp').onclick=()=>tr(1);
-  $('#go').onclick=()=>{state.text=$('#src').value;state.reversed=null;state.fromImage=false;state.transpose=0;$('#trOut').textContent='0';state.artist='';state.feel='';convert(false);
+  $('#go').onclick=()=>{state.srcImgs=[];state.text=$('#src').value;state.reversed=null;state.fromImage=false;state.transpose=0;$('#trOut').textContent='0';state.artist='';state.feel='';convert(false);
     if(state.model){setStatus('מוכן. בדוק את סדר האקורדים בכוונונים, ולחץ על תיבה כדי לתקן.');$('.sheet-shell').scrollIntoView({behavior:'smooth',block:'start'});}
     else setStatus('לא מצאתי שורות אקורדים. ודא שהאקורדים כתובים באותיות לועזיות (Am, G, F#m).',true);};
-  $('#demo').onclick=()=>{$('#src').value=DEMO;state.text=DEMO;state.reversed=false;state.transpose=0;$('#trOut').textContent='0';state.artist='';state.feel='';convert(false);};
+  $('#demo').onclick=()=>{state.srcImgs=[];$('#src').value=DEMO;state.text=DEMO;state.reversed=false;state.transpose=0;$('#trOut').textContent='0';state.artist='';state.feel='';convert(false);};
   $('#anyfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)onAnyFile(f);};
   $('#gBtn').onclick=()=>{const r=$('#gRow');r.hidden=!r.hidden;if(!r.hidden)$('#gUrl').focus();};
   $('#gGo').onclick=()=>driveFlow($('#gUrl').value);
@@ -817,6 +900,7 @@ function wire(){
   const inPanel=$('#src').closest('.panel');
   inPanel.addEventListener('dragover',e=>{e.preventDefault();});
   inPanel.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)onAnyFile(f);});
+  $('#cmpBtn').onclick=()=>setCmp(!cmpOn());
   $('#copyTxt').onclick=copyText;
   $('#printBtn').onclick=()=>{try{window.print();}catch(e){} setTimeout(()=>setStatus('אם לא נפתח חלון הדפסה, שמור כתמונה והדפס אותה.',false,$('#status2')),400);};
   $('#png').onclick=savePng;
@@ -898,6 +982,7 @@ async function pdfFlow(buf){
     }
     return photoFlow(blobs);
   }
+  try{state.srcImgs=await Promise.all((await pdfPages(pdf,3,1.6)).map(toDataURL));}catch(_){state.srcImgs=[];}
   applyAt(geomToAt(items),'קראתי את ה-PDF. כדאי לעבור על התיבות.');
 }
 function geomToAt(items){
@@ -1024,6 +1109,7 @@ async function photoFlow(files){
   busy('קורא את הדף מהתמונה…');
   try{
     const blobs=[]; for(const f of files) blobs.push(await shrink(f));
+    try{state.srcImgs=await Promise.all(blobs.map(toDataURL));}catch(_){state.srcImgs=[];}
     const res=await sampleNS(PHOTO_PROMPT,{images:blobs,modelTier:'default'});
     applyAt(res.text||'','קראתי את הדף. כדאי לעבור על התיבות, הקריאה מתמונה לא תמיד מושלמת.');
   }catch(err){
@@ -1039,7 +1125,7 @@ function applyAt(atText,msg){
   state.text=conv.text; state.reversed=false; state.fromImage=true; state.transpose=0; $('#trOut').textContent='0'; state.feel='';
   state.parsed=conv.parsed; state.model=Core.build(state.parsed,state.opts);
   state.title=conv.title||''; state.artist=conv.artist||''; state.key=Core.guessKey(state.model);
-  renderOrder(); render(); autosave();
+  srcTab='img'; renderOrder(); render(); autosave();
   setStatus(msg);
   $('.sheet-shell').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -1135,21 +1221,23 @@ async function savePng(){
 }
 
 /* ---- library + autosave ---- */
-function snapshot(){return {text:state.text,reversed:state.reversed,parsed:state.parsed,model:state.model,transpose:state.transpose,title:state.title,artist:state.artist,key:state.key,feel:state.feel,opts:{...state.opts},t:Date.now()};}
+function snapshot(){return {text:state.text,reversed:state.reversed,parsed:state.parsed,model:state.model,transpose:state.transpose,title:state.title,artist:state.artist,key:state.key,feel:state.feel,opts:{...state.opts},srcImgs:state.srcImgs||[],t:Date.now()};}
 function restore(s){
-  Object.assign(state,{text:s.text||'',reversed:s.reversed,parsed:s.parsed,model:s.model,transpose:s.transpose||0,title:s.title||'',artist:s.artist||'',key:s.key||'',feel:s.feel||''});
+  state.srcImgs=s.srcImgs||[]; srcKey=''; Object.assign(state,{text:s.text||'',reversed:s.reversed,parsed:s.parsed,model:s.model,transpose:s.transpose||0,title:s.title||'',artist:s.artist||'',key:s.key||'',feel:s.feel||''});
   if(s.opts) Object.assign(state.opts,s.opts);
   $('#src').value=state.text; $('#trOut').textContent=(state.transpose>0?'+':'')+state.transpose;
   ['#meter','#bpl','#view','#lang','#cols'].forEach(id=>$(id).querySelectorAll('button').forEach(b=>{const k=id.slice(1);b.setAttribute('aria-pressed',String(String(state.opts[k])===b.dataset.v));}));
   renderOrder(); render();
 }
-function autosave(){store('chart.current',snapshot());}
+function saveJSON(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){return false;}}
+function autosave(){const s=snapshot(); if(!saveJSON('chart.current',s)){s.srcImgs=[];saveJSON('chart.current',s);}}
 function saveToLib(){
   if(!state.model){setStatus('אין עדיין צ\'ארט לשמור.',true,$('#status2'));return;}
   const lib=load('chart.lib',[]); const name=state.title||'שיר ללא שם';
   const i=lib.findIndex(x=>x.title===name); const snap=snapshot();
   if(i>=0) lib[i]=snap; else lib.unshift(snap);
-  store('chart.lib',lib); renderLib(); setStatus('נשמר ברשימה: '+name,false,$('#status2'));
+  if(!saveJSON('chart.lib',lib)){ lib.forEach(x=>x.srcImgs=[]); saveJSON('chart.lib',lib); }
+  renderLib(); setStatus('נשמר ברשימה: '+name,false,$('#status2'));
 }
 function renderLib(){
   const lib=load('chart.lib',[]); const ul=$('#lib');
@@ -1196,6 +1284,7 @@ C        G       E7
 
 /* ---- init ---- */
 wire();
+if(load('chart.cmp',false)) setCmp(true);
 const cur=load('chart.current',null);
 if(cur&&cur.text){restore(cur);} else render();
 (async()=>{
