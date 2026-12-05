@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>צ'ארט להרכב</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Karantina:wght@400;700&family=Alef:wght@400;700&family=Playpen+Sans+Hebrew:wght@400;600&family=Noto+Music&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<style>
+:root{
+  --stand:#26282b;      /* the music stand */
+  --stand-2:#31343a;
+  --stand-ink:#e9e6df;
+  --stand-dim:#a9a69e;
+  --paper:#fdfcf8;
+  --graphite:#1f2024;
+  --graphite-2:#55575e;
+  --tape:#ff5b1a;       /* spike tape */
+  --tape-soft:rgba(255,91,26,.16);
+  --tape-ink:#2a1205;
+  --ok:#7fd1a0;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--stand);color:var(--stand-ink);font-family:'Alef',system-ui,sans-serif;font-size:16px;line-height:1.6}
+::selection{background:var(--tape);color:#fff}
+:focus-visible{outline:2px solid var(--tape);outline-offset:2px}
+input,textarea,select,button{font:inherit;color:inherit;accent-color:var(--tape);caret-color:var(--tape)}
+button{cursor:pointer}
+.wrap{max-width:860px;margin:0 auto;padding:16px 14px 80px}
+
+/* header */
+header.top{display:flex;align-items:flex-end;gap:12px;margin:6px 0 18px}
+.brand{font-family:'Karantina',sans-serif;font-weight:700;font-size:52px;line-height:.85;letter-spacing:.5px;margin:0;position:relative;padding:4px 14px 2px;color:var(--tape-ink);background:var(--tape);transform:rotate(-1.4deg);
+  clip-path:polygon(0 6%,3% 0,97% 3%,100% 0,99% 94%,96% 100%,4% 97%,1% 100%)}
+.brand-sub{color:var(--stand-dim);font-size:15px;line-height:1.35;max-width:30ch}
+
+/* panels */
+.panel{background:var(--stand-2);border-radius:6px;padding:14px;margin-bottom:14px}
+.panel h2{font-family:'Karantina',sans-serif;font-weight:700;font-size:30px;line-height:1;margin:0 0 10px;color:var(--stand-ink)}
+textarea#src{width:100%;min-height:200px;background:#1b1c1f;border:1px solid #44474d;border-radius:4px;padding:10px;color:var(--stand-ink);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.45;white-space:pre;overflow:auto;unicode-bidi:plaintext}
+textarea#src::placeholder{color:#7d7b75;white-space:pre-wrap;font-family:'Alef',sans-serif}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row + .row{margin-top:10px}
+.btn{border:1px solid #55585e;background:#3a3d43;color:var(--stand-ink);border-radius:4px;padding:8px 14px;display:inline-flex;align-items:center;gap:7px;min-height:40px}
+.btn:hover{background:#44474e}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.45;cursor:default}
+.btn.main{background:var(--tape);border-color:var(--tape);color:var(--tape-ink);font-weight:700}
+.btn.main:hover{background:#ff7034}
+.btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn.ghost{background:transparent}
+.filebtn{position:relative;overflow:hidden}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.hint{color:var(--stand-dim);font-size:14px;margin:8px 0 0}
+.status{font-size:14px;color:var(--ok);min-height:1.4em;margin-top:6px}
+.status.err{color:#ff9b86}
+
+/* settings */
+.settings{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 16px}
+.set label{display:block;color:var(--stand-dim);font-size:13px;margin-bottom:3px}
+.seg{display:inline-flex;border:1px solid #55585e;border-radius:4px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 11px;min-height:36px;color:var(--stand-ink)}
+.seg button + button{border-inline-start:1px solid #55585e}
+.seg button[aria-pressed="true"]{background:var(--stand-ink);color:var(--stand)}
+.order{display:flex;flex-direction:column;gap:6px}
+.order button{text-align:start;border:1px solid #55585e;background:transparent;border-radius:4px;padding:6px 10px;color:var(--stand-ink);direction:ltr;font-family:'Kalam',cursive;font-size:17px}
+.order button[aria-pressed="true"]{border-color:var(--tape);background:var(--tape-soft)}
+.order button small{font-family:'Alef',sans-serif;font-size:12px;color:var(--stand-dim);display:block;direction:rtl;text-align:right}
+.tr{display:inline-flex;align-items:center;gap:6px}
+.tr output{min-width:3.2em;text-align:center;font-family:'Kalam',cursive;font-size:18px}
+
+/* the paper */
+.sheet-shell{position:relative;margin:22px 0 14px}
+.tape-strip{position:absolute;top:-12px;left:50%;width:110px;height:26px;background:var(--tape);opacity:.92;transform:translateX(-50%) rotate(-2deg);z-index:2;
+  clip-path:polygon(0 10%,4% 0,8% 12%,12% 0,88% 0,92% 10%,96% 0,100% 12%,100% 88%,96% 100%,92% 90%,88% 100%,12% 100%,8% 88%,4% 100%,0 90%)}
+#sheet{background:var(--paper);color:var(--graphite);direction:ltr;padding:26px 18px 30px;border-radius:2px;box-shadow:0 10px 28px rgba(0,0,0,.45),0 1px 0 rgba(0,0,0,.2);min-height:200px;font-family:'Kalam','Playpen Sans Hebrew',cursive}
+.empty{direction:rtl;text-align:center;color:var(--graphite-2);font-family:'Playpen Sans Hebrew',cursive;padding:46px 10px;font-size:18px;line-height:1.7}
+.empty svg{width:120px;height:60px;display:block;margin:0 auto 10px;stroke:var(--graphite-2);fill:none;stroke-width:1.6;stroke-linecap:round}
+.s-title{text-align:center;font-size:30px;line-height:1.15;margin:0 0 2px;font-weight:700;unicode-bidi:plaintext}
+.s-title [contenteditable]{outline:none;border-bottom:1px dashed transparent;padding:0 2px}
+.s-title [contenteditable]:focus{border-bottom-color:var(--tape)}
+.s-artist{text-align:center;font-size:18px;color:var(--graphite-2);min-height:1.2em;unicode-bidi:plaintext}
+.s-artist [contenteditable]{outline:none;display:inline-block;min-width:5em;border-bottom:1px dashed #d4d1c7}
+.s-meta{display:flex;justify-content:space-between;gap:10px;font-size:16px;color:var(--graphite-2);margin:6px 0 4px;flex-wrap:wrap}
+.s-meta [contenteditable]{outline:none;min-width:2em;display:inline-block;border-bottom:1px dashed #c9c7bf}
+.s-form{font-size:16px;color:var(--graphite);margin:4px 0 16px;padding-bottom:8px;border-bottom:1px solid #d9d6cc;line-height:1.5}
+.s-form b{font-weight:700}
+.sec{margin:0 0 14px}
+.sec-label{display:inline-block;border:1.6px solid var(--graphite);padding:0 7px;font-size:16px;line-height:1.4;margin:0 0 4px;border-radius:1px;cursor:pointer;background:transparent;font-family:inherit;color:inherit;unicode-bidi:plaintext}
+.sec-label:hover{background:var(--tape-soft)}
+.line{display:grid;grid-template-columns:repeat(var(--cols,4),1fr);min-height:58px;position:relative;transform:rotate(var(--r,0deg));margin-bottom:2px}
+.bar{position:relative;border-left:2px solid var(--graphite);display:flex;align-items:center;justify-content:flex-start;gap:4px;padding:16px 4px 6px 8px;min-width:0;cursor:pointer;background:transparent;border-top:0;border-right:0;border-bottom:0;font-family:inherit;color:inherit;text-align:left}
+.bar:hover{background:rgba(31,32,36,.04)}
+.bar.sel{background:var(--tape-soft)}
+.bar.last{border-right:2px solid var(--graphite)}
+.bar.end{border-right:6px double var(--graphite)}
+.bar.rs{border-left:0;padding-left:20px}
+.bar.re{border-right:0;padding-right:24px}
+.bar .rsg,.bar .reg{position:absolute;top:50%;font-family:'Noto Music',serif;font-size:40px;line-height:1;transform:translateY(-46%);pointer-events:none}
+.bar .rsg{left:-5px}
+.bar .reg{right:-5px}
+.bar .cnt{position:absolute;top:0;right:6px;font-size:14px;line-height:1}
+.bar.two{justify-content:flex-start}
+.beats{display:grid;grid-template-columns:repeat(var(--B,4),1fr);width:100%;align-items:center;column-gap:2px}
+.beats>span{min-width:0}
+.bar .sim{font-family:'Noto Music',serif;font-size:26px;margin:auto}
+.ch{white-space:nowrap;font-size:27px;line-height:1;font-weight:700;letter-spacing:-.3px}
+.bar.two .ch{font-size:22px}
+.ch.long{font-size:22px}
+.bar.two .ch.long{font-size:18px}
+.ch .acc{font-family:'Noto Music',serif;font-size:.62em;vertical-align:.62em;margin-left:1px;font-weight:400}
+.ch .q{font-size:.66em;font-weight:400}
+.ch .ext{font-size:.56em;vertical-align:.7em;font-weight:400}
+.ch .bass{font-size:.7em;font-weight:400}
+.ch .bass .acc{font-size:.8em;vertical-align:.5em}
+.ch.nc{font-size:20px}
+.foot{direction:rtl;text-align:center;font-size:12px;color:#9a978e;margin-top:18px;font-family:'Alef',sans-serif}
+
+/* actions */
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.lib{list-style:none;margin:8px 0 0;padding:0}
+.lib li{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #41444a}
+.lib li button.open{flex:1;text-align:start;background:none;border:0;color:var(--stand-ink);padding:4px 0;font-size:16px}
+.lib li button.del{background:none;border:0;color:var(--stand-dim);padding:6px}
+.lib li button.del svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8}
+.lib-empty{color:var(--stand-dim);font-size:14px}
+
+/* bottom sheet editor */
+.ed{position:fixed;inset:auto 0 0 0;background:#1e2023;border-top:3px solid var(--tape);padding:14px 14px calc(14px + env(safe-area-inset-bottom));z-index:20;transform:translateY(105%);transition:transform .22s ease-out;box-shadow:0 -12px 30px rgba(0,0,0,.5)}
+.ed.open{transform:none}
+.ed-in{max-width:860px;margin:0 auto}
+.ed h3{margin:0 0 8px;font-family:'Karantina',sans-serif;font-size:28px;line-height:1;font-weight:700}
+.ed input[type=text]{width:100%;background:#2b2d31;border:1px solid #55585e;border-radius:4px;padding:9px 10px;font-family:'Kalam',cursive;font-size:22px;direction:ltr;text-align:left}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;direction:ltr}
+.chips button{background:#2f3236;border:1px solid #4a4d53;border-radius:3px;padding:3px 9px;font-family:'Kalam',cursive;font-size:17px;color:var(--stand-ink)}
+.ed .row .btn{min-height:38px;padding:6px 11px;font-size:15px}
+.ed .note{color:var(--stand-dim);font-size:13px;margin:6px 0 0}
+.ed-x{position:absolute;top:10px;left:12px;background:none;border:0;color:var(--stand-dim);padding:6px}
+.ed-x svg{width:22px;height:22px;stroke:currentColor;stroke-width:2;fill:none}
+
+.busy{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ed{transition:none}.busy{animation:none}}
+@media (max-width:480px){
+  .brand{font-size:44px}
+  .ch{font-size:22px}.bar.two .ch{font-size:17px}.ch.long{font-size:17px}.bar.two .ch.long{font-size:14px}
+  .bar{padding:15px 2px 5px 5px}.bar.rs{padding-left:15px}.bar.re{padding-right:19px}
+  .bar .rsg,.bar .reg{font-size:34px}
+  #sheet{padding:22px 10px 26px}
+  .line{min-height:52px}
+}
+@media print{
+  body{background:#fff}
+  .wrap>*:not(.sheet-shell){display:none}
+  .tape-strip{display:none}
+  #sheet{box-shadow:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1 class="brand">צ'ארט</h1>
+    <p class="brand-sub">מדף של אקורדים מעל מילים לדף תיבות, לגיטריסט שמלווה אותך בחזרה.</p>
+  </header>
+
+  <section class="panel" aria-labelledby="h-in">
+    <h2 id="h-in">השיר</h2>
+    <textarea id="src" spellcheck="false" placeholder="הדבק כאן שיר מטאב4יו, מאולטימייט גיטאר או מקובץ וורד שלך: שורת אקורדים, ומתחתיה שורת מילים.&#10;כותרות כמו פתיחה, בית, פזמון, גשר, סיום יהפכו לחלקים בדף."></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn main" id="go"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M15 15l3 3 4-6"/></svg>הפוך לצ'ארט</button>
+      <span class="btn filebtn"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M12 11v6M9.5 13.5L12 11l2.5 2.5"/></svg><span id="fileLbl">העלאת קובץ: צילום מסך, PDF, וורד</span><input type="file" id="anyfile" accept="image/*,.pdf,application/pdf,.docx,.txt,text/plain"></span>
+      <button class="btn" id="gBtn" hidden><svg viewBox="0 0 24 24"><path d="M8 3h8l5 9-4 7H7l-4-7z"/><path d="M8 3l9 16M16 3L7 19M3 12h18"/></svg>מגוגל דוקס / דרייב</button>
+      <button class="btn ghost" id="demo">שיר לדוגמה</button>
+    </div>
+    <div class="row" id="gRow" hidden>
+      <input type="url" id="gUrl" dir="ltr" placeholder="https://docs.google.com/document/d/…" style="flex:1;min-width:220px;background:#1b1c1f;border:1px solid #44474d;border-radius:4px;padding:8px 10px">
+      <button class="btn main" id="gGo">טען מהדרייב</button>
+    </div>
+    <p class="hint">אפשר גם פשוט להדביק: טקסט שהעתקת, צילום מסך שהעתקת, או קישור לגוגל דוקס. הדף ממיר מיד אחרי ההדבקה.</p>
+    <div class="status" id="status" role="status"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-set" id="setPanel">
+    <h2 id="h-set">כוונונים</h2>
+    <div class="settings">
+      <div class="set" style="grid-column:1/-1">
+        <label>סדר האקורדים בשורה (בעברית זה תלוי באיך השיר הוקלד)</label>
+        <div class="order" id="order"></div>
+      </div>
+      <div class="set"><label>משקל</label>
+        <div class="seg" id="meter"><button data-v="4/4">4/4</button><button data-v="3/4">3/4</button><button data-v="6/8">6/8</button></div></div>
+      <div class="set"><label>כמה תיבות לכל שורת מילים</label>
+        <div class="seg" id="bpl"><button data-v="auto">אוטו</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="4">4</button><button data-v="8">8</button></div></div>
+      <div class="set"><label>תצוגה</label>
+        <div class="seg" id="view"><button data-v="compact">מקוצר + מבנה</button><button data-v="full">כל השיר ברצף</button></div></div>
+      <div class="set"><label>שמות החלקים</label>
+        <div class="seg" id="lang"><button data-v="en">English</button><button data-v="he">עברית</button></div></div>
+      <div class="set"><label>טרנספוזיציה</label>
+        <div class="tr"><button class="btn" id="trDown" aria-label="חצי טון למטה">−</button><output id="trOut">0</output><button class="btn" id="trUp" aria-label="חצי טון למעלה">+</button></div></div>
+      <div class="set"><label>תיבות בשורת דף</label>
+        <div class="seg" id="cols"><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button></div></div>
+    </div>
+    <p class="hint">לחיצה על תיבה בדף פותחת עריכה: לשנות אקורד, לפצל, לחבר, למחוק, או לקבוע כמה תיבות לשורה הזו. לחיצה על שם חלק משנה את שמו.</p>
+  </section>
+
+  <div class="sheet-shell">
+    <div class="tape-strip" aria-hidden="true"></div>
+    <div id="sheet"></div>
+  </div>
+
+  <section class="panel" aria-labelledby="h-out">
+    <h2 id="h-out">לשלוח לגיטריסט</h2>
+    <div class="actions">
+      <button class="btn main" id="png" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>שמור כתמונה</button>
+      <button class="btn" id="copyTxt"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>העתק כטקסט לוואטסאפ</button>
+      <button class="btn" id="printBtn"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="1"/><path d="M7 14h10v7H7z"/></svg>הדפסה</button>
+      <button class="btn" id="saveLib"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg>שמור לרשימת השירים</button>
+    </div>
+    <div class="status" id="status2" role="status"></div>
+    <h2 style="margin-top:16px;font-size:24px">השירים שלי</h2>
+    <ul class="lib" id="lib"></ul>
+  </section>
+</div>
+
+<div class="ed" id="ed" role="dialog" aria-modal="false" aria-labelledby="edTitle">
+  <div class="ed-in">
+    <button class="ed-x" id="edX" aria-label="סגור"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h3 id="edTitle">תיבה</h3>
+    <div id="edBody"></div>
+  </div>
+</div>
+
+<script id="core">
+/* ================= CORE: parsing + building (no DOM) ================= */
+const Core = (()=>{
+  const HEB = /[֐-׿]/;
+  const MID_OK = /^(?:maj|min|dim|aug|sus|add|alt|omit|no|m|M|°|ø|o|\+|-|\^|Δ|[0-9]|#|b|♯|♭|\(|\)|,)*$/;
+  function isChord(t){
+    if(!t) return false;
+    if(/^(N\.?C\.?)$/i.test(t)) return true;
+    const m = t.match(/^([A-G])([#b♯♭]?)([^\/]*?)(?:\/([A-G])([#b♯♭]?))?$/);
+    if(!m) return false;
+    return MID_OK.test(m[3]);
+  }
+  const NOISE = /^(\||\|\||:\|\||\|\|:|-+|–|\.+|>+|<+|→|←|\(|\)|\*+|,)$/;
+  const REP = /^\(?[x×X]\s?(\d+)\)?$|^\(?(\d+)\s?[x×X]\)?$/;
+  const SECTION_WORDS = [
+    ['intro',['פתיחה','אינטרו','הקדמה','intro','opening']],
+    ['prechorus',['טרום פזמון','טרום-פזמון','קדם פזמון','pre-chorus','prechorus','pre chorus','pre']],
+    ['chorus',['פזמון','רפרן','chorus','refrain']],
+    ['verse',['בית','verse']],
+    ['bridge',['גשר','bridge']],
+    ['interlude',['מעבר','אינטרלוד','interlude','instrumental']],
+    ['solo',['סולו','solo']],
+    ['outro',['סיום','סוף','קודה','אאוטרו','outro','ending','end','coda']],
+  ];
+  const LABELS = {
+    en:{intro:'Intro',verse:'Verse',prechorus:'Pre-Chorus',chorus:'Chorus',bridge:'Bridge',interlude:'Interlude',solo:'Solo',outro:'End'},
+    he:{intro:'פתיחה',verse:'בית',prechorus:'טרום פזמון',chorus:'פזמון',bridge:'גשר',interlude:'מעבר',solo:'סולו',outro:'סיום'}
+  };
+  function cleanLine(l){return l.replace(/[‎‏‪-‮⁦-⁩﻿]/g,'').replace(/ /g,' ').replace(/\s+$/,'');}
+  function expandTabs(l){let o='';for(const ch of l){if(ch==='\t'){const n=8-(o.length%8);o+=' '.repeat(n);}else o+=ch;}return o;}
+
+  function findHeader(line){
+    let t = line.trim();
+    if(!t) return null;
+    const probe = t.replace(/[\[\]{}]/g,' ').trim();
+    for(const [type,words] of SECTION_WORDS){
+      for(const w of words){
+        const re = new RegExp('(^|\\s|^[^\\wא-ת]*)('+w.replace(/[-\s]/g,'[-\\s]?')+')(\\s*\\d+)?\\s*[:：\\-–]?(?=\\s|$|[:：\\]\\)])','i');
+        const m = probe.match(re);
+        if(m){
+          const before = probe.slice(0,m.index+m[1].length);
+          const after = probe.slice(m.index+m[0].length);
+          const rest = (before+' '+after).replace(/[:：]/g,' ').trim();
+          const toks = rest.split(/\s+/).filter(Boolean);
+          const ok = toks.every(x=>isChord(x)||NOISE.test(x)||REP.test(x)||/^\d+$/.test(x));
+          if(!ok) continue;
+          return {type, num:m[3]?parseInt(m[3]):null, rest:before.replace(/[:：]/g,' ')+' '+after.replace(/^[:：\s]+/,'')};
+        }
+      }
+    }
+    return null;
+  }
+
+  function tokens(line){
+    const out=[]; const re=/\S+/g; let m;
+    while((m=re.exec(line))) out.push({t:m[0],s:m.index,e:m.index+m[0].length});
+    return out;
+  }
+  function chordLineInfo(line){
+    const toks = tokens(line);
+    if(!toks.length) return null;
+    let ch=0,noise=0,rep=null;const chords=[];
+    for(const k of toks){
+      if(isChord(k.t)){ch++;chords.push(k);}
+      else if(REP.test(k.t)){const m=k.t.match(REP);rep=parseInt(m[1]||m[2]);noise++;}
+      else if(NOISE.test(k.t)) noise++;
+    }
+    if(ch===0) return null;
+    if(ch+noise < toks.length*0.75) return null;
+    return {chords,toks,rep,hasPipes:/\|/.test(line)};
+  }
+
+  function posOf(tok, line, reversed){
+    if(!reversed) return tok.s;
+    const s = line.length - line.replace(/^\s+/,'').length;
+    const e = line.replace(/\s+$/,'').length-1;
+    const center = (tok.s+tok.e-1)/2;
+    return s + (e - center);
+  }
+
+  function parseText(text, reversed){
+    const lines = text.split(/\r?\n/).map(cleanLine).map(expandTabs);
+    const sections=[]; let cur=null; let title=null; let artist=null;
+    const newSec=(h)=>{cur={type:h?h.type:null,num:h?h.num:null,explicit:!!h,lines:[]};sections.push(cur);};
+    for(let i=0;i<lines.length;i++){
+      let line = lines[i];
+      if(!line.trim()){ if(cur && cur.lines.length) cur=null; continue; }
+      const h = findHeader(line);
+      if(h){
+        newSec(h);
+        const rest = h.rest.trim();
+        if(rest){
+          const ci = chordLineInfo(rest);
+          if(ci){ cur.lines.push(barsLine(ci, rest, reversed)); }
+          const rm = rest.match(/[x×X]\s?(\d+)|(\d+)\s?[x×X]/); if(rm && !ci) cur.repeat=parseInt(rm[1]||rm[2]);
+        }
+        continue;
+      }
+      const ci = chordLineInfo(line);
+      if(ci){
+        const next = lines[i+1]!==undefined ? lines[i+1] : '';
+        const nextIsLyric = next.trim() && !chordLineInfo(next) && !findHeader(next);
+        if(!cur) newSec(null);
+        else if(nextIsLyric && ['intro','interlude','solo','outro'].includes(cur.type) && cur.lines.length && cur.lines.every(l=>l.kind==='bars')) newSec(null);
+        if(nextIsLyric && !ci.hasPipes){
+          const lyr = next;
+          const chords = ci.chords.map(k=>({c:norm(k.t),p:posOf(k,line,reversed),w:k.e-k.s}));
+          chords.sort((a,b)=>a.p-b.p);
+          const lyricLen = lyr.trim().length + (lyr.length-lyr.replace(/^\s+/,'').length);
+          const len = Math.max(lyricLen, ...chords.map(c=>c.p+Math.max(2,c.w)));
+          const rm = lyr.match(/\(?\s?[x×X]\s?(\d+)\s?\)?\s*$|\(?\s?(\d+)\s?[x×X]\s?\)?\s*$/);
+          cur.lines.push({kind:'pos',chords:chords.map(c=>({c:c.c,p:c.p/len})),lyricLen:lyr.trim().length,repeat:ci.rep||(rm?parseInt(rm[1]||rm[2]):1),lyric:lyr.trim()});
+          i++;
+        } else {
+          cur.lines.push(barsLine(ci,line,reversed));
+        }
+        continue;
+      }
+      if(!sections.length && !title && i<3){
+        let t=line.trim().replace(/\s{2,}/g,'   ');
+        const am=t.match(/(מילים ולחן|מילים|לחן|ביצוע|by)\s*[:：-]\s*(.+)$/i);
+        if(am){ artist=am[2].trim(); t=t.slice(0,am.index).trim(); }
+        if(t.length<70){ title=t; continue; }
+      }
+    }
+    return {title, artist, sections:sections.filter(s=>s.lines.length||s.explicit)};
+  }
+  function barsLine(ci,line,reversed){
+    let bars;
+    if(ci.hasPipes){
+      const parts = line.split('|');
+      bars = parts.map(p=>tokens(p).map(k=>k.t).filter(isChord).map(norm)).filter(b=>b.length);
+      if(reversed) bars = bars.reverse().map(b=>b.reverse());
+    } else {
+      let ch = ci.chords.map(k=>norm(k.t));
+      if(reversed) ch = ch.reverse();
+      bars = ch.map(c=>[c]);
+    }
+    return {kind:'bars',bars,repeat:ci.rep||1};
+  }
+  function norm(c){
+    if(/^N\.?C\.?$/i.test(c)) return 'N.C.';
+    return c.replace(/♯/g,'#').replace(/♭/g,'b').replace(/\^/g,'maj').replace(/Δ/g,'maj');
+  }
+
+  function unitsPerBar(meter){return meter==='3/4'?1:2;}
+  function autoBars(line){
+    const c=line.chords.length;
+    let n = line.lyricLen>26 ? 4 : 2;
+    if(c>2 && c<=4 && n<4 && c>n) n=4;
+    if(c>8) n=Math.ceil(c/2);
+    return n;
+  }
+  function quantize(line, nBars, meter){
+    const upb=unitsPerBar(meter);
+    const ch=line.chords; const c=ch.length;
+    if(!c) return [];
+    let n=nBars; if(c>n*upb) n=Math.ceil(c/upb);
+    const U=n*upb;
+    const start=ch[0].p; const span=Math.max(1e-6,1-start);
+    const spans=ch.map((x,i)=>((i<c-1?ch[i+1].p:1)-x.p)/span);
+    const ideal=spans.map(s=>s*U);
+    let alloc=ideal.map(v=>Math.max(1,Math.floor(v)));
+    let sum=alloc.reduce((a,b)=>a+b,0);
+    const order=ideal.map((v,i)=>[v-Math.floor(v),i]).sort((a,b)=>b[0]-a[0]);
+    let k=0; while(sum<U){alloc[order[k%c][1]]++;sum++;k++;}
+    while(sum>U){let mi=-1,mv=1;for(let i=0;i<c;i++){if(alloc[i]>mv){mv=alloc[i];mi=i;}} if(mi<0)break; alloc[mi]--;sum--;}
+    const slots=[]; ch.forEach((x,i)=>{for(let j=0;j<alloc[i];j++) slots.push(x.c);});
+    const bars=[];
+    for(let b=0;b<n;b++){
+      const s=slots.slice(b*upb,(b+1)*upb);
+      const d=s.filter((v,i)=>i===0||v!==s[i-1]);
+      bars.push(d);
+    }
+    return bars;
+  }
+  function lineBars(line, opts){
+    if(line.kind==='bars') return line.bars.map(b=>b.slice());
+    const n = line.nOverride || (opts.bpl==='auto'?autoBars(line):parseInt(opts.bpl));
+    return quantize(line, n, opts.meter);
+  }
+
+  const key = bars=>bars.map(b=>b.join(' ')).join('|');
+  function groupRows(rows){
+    let rs=[];
+    for(const r of rows){
+      const last=rs[rs.length-1];
+      if(last && key(last.bars)===key(r.bars)){ last.repeat+=r.repeat; }
+      else rs.push({...r});
+    }
+    const len=rs.length;
+    for(let p=1;p<=len/2;p++){
+      if(len%p) continue;
+      let ok=true;
+      for(let i=p;i<len&&ok;i++){ if(key(rs[i].bars)!==key(rs[i%p].bars)||rs[i].repeat!==rs[i%p].repeat) ok=false; }
+      if(ok) return [{rows:rs.slice(0,p),repeat:len/p}];
+    }
+    const groups=[]; let buf=[];
+    for(const r of rs){
+      if(r.repeat>1){ if(buf.length){groups.push({rows:buf,repeat:1});buf=[];} groups.push({rows:[{...r,repeat:1}],repeat:r.repeat}); }
+      else buf.push(r);
+    }
+    if(buf.length) groups.push({rows:buf,repeat:1});
+    return groups;
+  }
+  function build(parsed, opts){
+    const secs=[]; const form=[];
+    const byType={};
+    let uid=0;
+    parsed.sections.forEach((s,si)=>{
+      const rows = s.lines.map(l=>({bars:lineBars(l,opts),repeat:l.repeat||1,src:l}));
+      let type=s.type;
+      if(!type){
+        const allBars = s.lines.every(l=>l.kind==='bars');
+        if(si===0 && allBars) type='intro';
+        else if(si===parsed.sections.length-1 && allBars && si>0) type='outro';
+        else type='verse';
+      }
+      if(!rows.length){
+        const prev = byType[type] && byType[type][0];
+        if(prev){ for(let r=0;r<(s.repeat||1);r++) form.push(prev.id); }
+        return;
+      }
+      let groups = groupRows(rows);
+      const sig = groups.map(g=>g.repeat+':'+g.rows.map(r=>r.repeat+'*'+key(r.bars)).join('/')).join('#');
+      byType[type]=byType[type]||[];
+      let found = byType[type].find(x=>x.sig===sig) || (s.explicit?null:Object.values(byType).flat().find(x=>x.sig===sig));
+      if(!found){
+        const n = byType[type].length+1;
+        found = {id:'s'+(uid++),type,num:n,sig,groups,custom:null};
+        byType[type].push(found); secs.push(found);
+      }
+      for(let r=0;r<(s.repeat||1);r++) form.push(found.id);
+    });
+    Object.values(byType).forEach(list=>{ if(list.length===1) list[0].num=null; });
+    return {sections:secs, form};
+  }
+  function labelOf(sec, lang){
+    if(sec.custom) return sec.custom;
+    const base = LABELS[lang][sec.type]||sec.type;
+    return sec.num ? base+' '+sec.num : base;
+  }
+
+  const SH=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+  const IDX={C:0,'B#':0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,Fb:4,F:5,'E#':5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11,Cb:11};
+  function noteShift(n,st,flat){const i=IDX[n];if(i===undefined)return n;const j=((i+st)%12+12)%12;return (flat?FL:SH)[j];}
+  function transposeChord(c,st,flat){
+    if(!st||c==='N.C.'||c==='%') return c;
+    const m=c.match(/^([A-G][#b]?)(.*?)(?:\/([A-G][#b]?))?$/); if(!m) return c;
+    return noteShift(m[1],st,flat)+m[2]+(m[3]?'/'+noteShift(m[3],st,flat):'');
+  }
+  function preferFlat(key,st){
+    if(!key) return true;
+    const m=key.match(/^([A-G][#b]?)(m(?!aj))?/); if(!m) return true;
+    const root=noteShift(m[1],st,true); const minor=!!m[2];
+    const flatMaj=['F','Bb','Eb','Ab','Db','Gb']; const flatMin=['D','G','C','F','Bb','Eb'];
+    return minor?flatMin.includes(root):flatMaj.includes(root);
+  }
+  function guessKey(model){
+    const all=[];model.form.forEach(id=>{const s=model.sections.find(x=>x.id===id);if(s)s.groups.forEach(g=>g.rows.forEach(r=>r.bars.forEach(b=>b.forEach(c=>all.push(c)))));});
+    const cnt={}; all.filter(c=>c!=='N.C.').forEach(c=>{const m=c.match(/^([A-G][#b]?)(m(?!aj))?/);if(m){const k=m[1]+(m[2]?'m':'');cnt[k]=(cnt[k]||0)+1;}});
+    const last=all.filter(c=>c!=='N.C.').pop(); const lm=last&&last.match(/^([A-G][#b]?)(m(?!aj))?/); const lk=lm?lm[1]+(lm[2]?'m':''):null;
+    if(lk) cnt[lk]=(cnt[lk]||0)+2;
+    const best=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]; return best?best[0]:'';
+  }
+  function firstChordLine(text){
+    const lines=text.split(/\r?\n/).map(cleanLine).map(expandTabs);
+    for(const l of lines){
+      const h=findHeader(l); const t=h?h.rest:l;
+      const ci=chordLineInfo(t); if(ci && ci.chords.length>1) return ci.chords.map(k=>norm(k.t));
+    }
+    return null;
+  }
+  function hasHebrew(text){return HEB.test(text);}
+
+  return {headerOf:(l)=>{const h=findHeader(l);return h&&!h.rest.replace(/[x×X]\s?\d+|\d+\s?[x×X]/g,'').replace(/[^A-Za-z0-9]/g,'').length?h:null;},parseText,build,labelOf,transposeChord,preferFlat,guessKey,firstChordLine,hasHebrew,isChord,norm,LABELS,quantize,autoBars};
+})();
+if(typeof module!=='undefined') module.exports=Core;
+</script>
+
+<script>
+/* ================= UI ================= */
+const $=s=>document.querySelector(s);
+const state={
+  text:'', reversed:null, parsed:null, model:null,
+  opts:{meter:'4/4',bpl:'auto',view:'compact',lang:'en',cols:4},
+  transpose:0, title:'', artist:'', key:'', feel:'', sel:null
+};
+let sampleNS=null, downloadsNS=null, mcpNS=null;
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
+function setStatus(msg,err,el){const s=el||$('#status');s.textContent=msg||'';s.classList.toggle('err',!!err);}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+/* ---- chord rendering ---- */
+function chordHTML(c){
+  if(c==='N.C.') return '<span class="ch nc">N.C.</span>';
+  const m=c.match(/^([A-G])([#b]?)(.*?)(?:\/([A-G])([#b]?))?$/);
+  if(!m) return '<span class="ch">'+esc(c)+'</span>';
+  const acc=a=>a?'<span class="acc">'+(a==='#'?'♯':'♭')+'</span>':'';
+  let q=m[3]||''; let qmain='',ext='';
+  if(/^m(?!aj)/.test(q)||/^min/.test(q)){ const mm=q.match(/^(min|m)/)[0]; qmain='m'; ext=q.slice(mm.length);} else ext=q;
+  ext=ext.replace(/#/g,'♯').replace(/(?<=[0-9(,]|^)b(?=[0-9])/g,'♭');
+  const long=(c.length>6)?' long':'';
+  return '<span class="ch'+long+'">'+m[1]+acc(m[2])+(qmain?'<span class="q">'+qmain+'</span>':'')+(ext?'<span class="ext">'+esc(ext)+'</span>':'')+
+    (m[4]?'<span class="bass">/'+m[4]+acc(m[5])+'</span>':'')+'</span>';
+}
+const T=c=>{const [n,at]=splitAt(c);return Core.transposeChord(n,state.transpose,Core.preferFlat(state.key,state.transpose))+(at?'@'+at:'');};
+function splitAt(c){const i=String(c).indexOf('@');return i<0?[c,null]:[c.slice(0,i),parseInt(c.slice(i+1))];}
+const plain=c=>splitAt(c)[0];
+function beatsPerBar(){return state.opts.meter==='3/4'?3:state.opts.meter==='6/8'?6:4;}
+function startBeats(bar){
+  const B=beatsPerBar(), n=bar.length;
+  return bar.map((c,i)=>{const at=splitAt(c)[1];return at||(1+Math.round(i*B/n));});
+}
+function barToInput(bar){
+  if(!bar.some(c=>splitAt(c)[1])) return bar.map(c=>plain(T(c))).join(' ');
+  const st=startBeats(bar), B=beatsPerBar(); let out=[];
+  bar.forEach((c,i)=>{out.push(plain(T(c)));const len=(i<bar.length-1?st[i+1]:B+1)-st[i];for(let k=1;k<len;k++)out.push('/');});
+  return out.join(' ');
+}
+function inputToBar(str,back){
+  const toks=str.replace(/,/g,' ').trim().split(/\s+/).filter(Boolean);
+  const hold=/^[\/.\-–]$/;
+  const bad=toks.filter(t=>!hold.test(t)&&!Core.isChord(t));
+  if(bad.length) return {bad};
+  const anyHold=toks.some(t=>hold.test(t));
+  const out=[];let pos=1;
+  toks.forEach(t=>{ if(hold.test(t)){pos++;return;} out.push(back(t)+(anyHold&&out.length?'@'+pos:'')); pos++; });
+  return {bar:out};
+}
+const keyShown=()=>state.key?T(state.key):'';
+
+/* ---- conversion ---- */
+function convert(keepMeta){
+  const text=state.text;
+  if(!text.trim()){state.model=null;render();return;}
+  if(state.reversed===null){ const pref=load('chart.revPref',null); state.reversed=Core.hasHebrew(text)?(pref!==null?pref:true):false; }
+  state.parsed=Core.parseText(text,state.reversed);
+  state.model=Core.build(state.parsed,state.opts);
+  if(!keepMeta){
+    state.title=state.parsed.title||state.title||'';
+    if(state.parsed.artist) state.artist=state.parsed.artist;
+    state.key=Core.guessKey(state.model);
+  }
+  state.sel=null;
+  renderOrder(); render(); autosave();
+}
+function rebuildFromSources(){
+  if(!state.parsed) return;
+  state.model=Core.build(state.parsed,state.opts);
+  render(); autosave();
+}
+
+/* ---- order chooser ---- */
+function renderOrder(){
+  const box=$('#order');
+  const fl=Core.firstChordLine(state.text);
+  if(!fl){box.innerHTML='<span class="hint" style="margin:0">יופיע אחרי שתדביק שיר.</span>';return;}
+  const a=fl.slice(), b=fl.slice().reverse();
+  const show=arr=>arr.slice(0,8).join('  ')+(arr.length>8?' …':'');
+  box.innerHTML=
+    '<button data-r="0" aria-pressed="'+(!state.reversed)+'"><small>השורה הראשונה מתחילה כך:</small>'+esc(show(a))+'</button>'+
+    '<button data-r="1" aria-pressed="'+(!!state.reversed)+'"><small>או כך (הפוך):</small>'+esc(show(b))+'</button>';
+  box.querySelectorAll('button').forEach(btn=>btn.onclick=()=>{state.reversed=btn.dataset.r==='1';if(!state.fromImage)store('chart.revPref',state.reversed);convert(true);});
+}
+
+/* ---- sheet render ---- */
+function rowsOfSection(sec){
+  const lines=[]; const cols=state.opts.cols;
+  sec.groups.forEach((g,gi)=>{
+    const cells=[];
+    g.rows.forEach((r,ri)=>r.bars.forEach((b,bi)=>cells.push({b,gi,ri,bi})));
+    for(let i=0;i<cells.length;i+=cols){
+      const chunk=cells.slice(i,i+cols);
+      lines.push({cells:chunk,rs:g.repeat>1&&i===0,re:g.repeat>1&&i+cols>=cells.length,count:g.repeat});
+    }
+  });
+  return lines;
+}
+function render(){
+  const sh=$('#sheet');
+  const has=!!(state.model&&state.model.sections.length);
+  $('#png').hidden=!(has&&window.html2canvas);
+  if(!has){
+    sh.innerHTML='<div class="empty"><svg viewBox="0 0 120 60"><path d="M4 12h112M4 24h112M4 36h112M4 48h112"/><path d="M30 6v48M60 6v48M90 6v48" stroke-width="2.4"/></svg>הדף ריק. הדבק שיר למעלה, צלם דף, או טען קובץ,<br>ולחץ "הפוך לצ\'ארט".</div>';
+    return;
+  }
+  const M=state.model, L=state.opts.lang, cols=state.opts.cols;
+  const secById=Object.fromEntries(M.sections.map(s=>[s.id,s]));
+  const formParts=[];
+  M.form.forEach(id=>{const last=formParts[formParts.length-1]; if(last&&last.id===id) last.n++; else formParts.push({id,n:1});});
+  const formTxt=formParts.map(p=>esc(Core.labelOf(secById[p.id],L))+(p.n>1?' ×'+p.n:'')).join('  ›  ');
+  let h='';
+  h+='<div class="s-title" dir="auto"><span contenteditable="true" data-f="title" spellcheck="false">'+esc(state.title||'שם השיר')+'</span></div>'+
+     '<div class="s-artist" dir="auto"><span contenteditable="true" data-f="artist" spellcheck="false">'+esc(state.artist||'')+'</span></div>';
+  h+='<div class="s-meta"><span>Key: <span contenteditable="true" data-f="key">'+esc(keyShown())+'</span>'+(state.transpose?' <small>('+(state.transpose>0?'+':'')+state.transpose+')</small>':'')+'</span>'+
+     '<span>'+esc(state.opts.meter)+'</span><span dir="auto">Feel: <span contenteditable="true" data-f="feel">'+esc(state.feel||'')+'</span></span></div>';
+  h+='<div class="s-form"><b>'+(L==='he'?'מבנה:':'Form:')+'</b> <span dir="auto">'+formTxt+'</span></div>';
+  const order = state.opts.view==='full' ? M.form.map(id=>secById[id]) : M.sections;
+  let rot=0;
+  order.forEach((sec,oi)=>{
+    h+='<div class="sec"><button class="sec-label" data-sec="'+sec.id+'" dir="auto">'+esc(Core.labelOf(sec,L))+'</button>';
+    const lines=rowsOfSection(sec);
+    lines.forEach((ln,li)=>{
+      rot=((oi*7+li*13)%5-2)*0.12;
+      h+='<div class="line" style="--cols:'+cols+';--r:'+rot+'deg">';
+      ln.cells.forEach((cell,ci)=>{
+        const isLast=ci===ln.cells.length-1;
+        const isSecEnd=li===lines.length-1&&isLast;
+        let cls='bar';
+        if(cell.b.length>1) cls+=' two';
+        if(ln.rs&&ci===0) cls+=' rs';
+        if(ln.re&&isLast) cls+=' re';
+        else if(isSecEnd) cls+=' end';
+        else if(isLast) cls+=' last';
+        const s=state.sel;
+        if(s&&s.sec===sec.id&&s.gi===cell.gi&&s.ri===cell.ri&&s.bi===cell.bi) cls+=' sel';
+        let inner;
+        if(cell.b.length>1){
+          const st=startBeats(cell.b);
+          inner='<span class="beats" style="--B:'+beatsPerBar()+'">'+cell.b.map((c,i)=>'<span style="grid-column:'+Math.min(st[i],beatsPerBar())+'">'+chordHTML(plain(T(c)))+'</span>').join('')+'</span>';
+        } else inner=cell.b.map(c=>chordHTML(plain(T(c)))).join('');
+        if(!cell.b.length) inner='<span class="sim">𝄎</span>';
+        if(ln.rs&&ci===0) inner='<span class="rsg">𝄆</span>'+inner;
+        if(ln.re&&isLast) inner+='<span class="reg">𝄇</span><span class="cnt">'+ln.count+'x</span>';
+        h+='<button class="'+cls+'" data-sec="'+sec.id+'" data-gi="'+cell.gi+'" data-ri="'+cell.ri+'" data-bi="'+cell.bi+'">'+inner+'</button>';
+      });
+      h+='</div>';
+    });
+    h+='</div>';
+  });
+  h+='<div class="foot">צ\'ארט · בועז ברקת</div>';
+  sh.innerHTML=h;
+  sh.querySelectorAll('.bar').forEach(b=>b.onclick=()=>openBar(b.dataset.sec,+b.dataset.gi,+b.dataset.ri,+b.dataset.bi));
+  sh.querySelectorAll('.sec-label').forEach(b=>b.onclick=()=>openSec(b.dataset.sec));
+  sh.querySelectorAll('[contenteditable]').forEach(el=>{
+    el.addEventListener('focus',()=>{ if(el.dataset.f==='title'&&el.textContent==='שם השיר') el.textContent=''; });
+    el.addEventListener('blur',()=>{
+      const f=el.dataset.f, v=el.textContent.trim();
+      if(f==='key'){ state.key=v?Core.transposeChord(v,-state.transpose,true):''; }
+      else state[f]=v;
+      autosave(); render();
+    });
+    el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();el.blur();}});
+  });
+}
+
+/* ---- editors ---- */
+function secById(id){return state.model.sections.find(s=>s.id===id);}
+function closeEd(){$('#ed').classList.remove('open');document.body.style.paddingBottom='';state.sel=null;render();}
+$('#edX').onclick=closeEd;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeEd();});
+function songChords(){
+  const set=new Set();
+  state.model.sections.forEach(s=>s.groups.forEach(g=>g.rows.forEach(r=>r.bars.forEach(b=>b.forEach(c=>set.add(plain(T(c))))))));
+  return [...set].slice(0,24);
+}
+function openBar(sid,gi,ri,bi){
+  state.sel={sec:sid,gi,ri,bi}; render();
+  const sec=secById(sid), g=sec.groups[gi], row=g.rows[ri], bar=row.bars[bi];
+  const isPos=row.src&&row.src.kind==='pos';
+  const nNow=row.bars.length;
+  $('#edTitle').textContent='תיבה '+(bi+1)+' · '+Core.labelOf(sec,state.opts.lang);
+  $('#edBody').innerHTML=
+    '<input type="text" id="edIn" value="'+esc(barToInput(bar))+'" aria-label="אקורדים בתיבה, מופרדים ברווח" autocomplete="off" autocapitalize="characters">'+
+    (bar.length>1?'<div class="row" id="beatRow" style="margin-top:8px"></div>':'')+
+    '<div class="chips" id="edChips">'+songChords().map(c=>'<button data-c="'+esc(c)+'">'+esc(c)+'</button>').join('')+'<button data-c="N.C.">N.C.</button></div>'+
+    '<div class="row">'+
+      '<button class="btn main" id="edOk">עדכן</button>'+
+      '<button class="btn" id="edDup">שכפל תיבה</button>'+
+      '<button class="btn" id="edMerge"'+(bi<row.bars.length-1?'':' disabled')+'>חבר עם הבאה</button>'+
+      '<button class="btn" id="edSplit"'+(bar.length>1?'':' disabled')+'>פצל לשתי תיבות</button>'+
+      '<button class="btn" id="edDel">מחק תיבה</button>'+
+    '</div>'+
+    '<div class="row"><span style="color:var(--stand-dim);font-size:14px">חזרה על הקבוצה:</span>'+
+      '<button class="btn" id="rpD">−</button><output style="min-width:2.4em;text-align:center">'+g.repeat+'x</output><button class="btn" id="rpU">+</button>'+
+      (isPos?'<span style="color:var(--stand-dim);font-size:14px;margin-inline-start:10px">תיבות לשורת המילים:</span><button class="btn" id="nD">−</button><output style="min-width:2em;text-align:center">'+nNow+'</output><button class="btn" id="nU">+</button>':'')+
+    '</div>'+
+    (isPos&&row.src.lyric?'<p class="note" dir="auto">מילים: '+esc(row.src.lyric)+'</p>':'')+
+    '<p class="note">שינוי כאן חל על החלק בכל מקום שהוא חוזר בשיר. שני אקורדים בתיבה: רווח ביניהם. לקבוע פעמה: לוכסן לכל פעמה שהאקורד נמשך, למשל <bdi dir=ltr>Eb / / C</bdi> (C בפעמה 4).</p>';
+  $('#ed').classList.add('open');
+  document.body.style.paddingBottom=($('#ed').offsetHeight+20)+'px';
+  const selEl=document.querySelector('.bar.sel'); if(selEl) selEl.scrollIntoView({block:'center',behavior:'smooth'});
+  const inp=$('#edIn');
+  $('#edChips').querySelectorAll('button').forEach(b=>b.onclick=()=>{inp.value=(inp.value.trim()?inp.value.trim()+' ':'')+b.dataset.c;inp.focus();});
+  const back=c=>Core.transposeChord(Core.norm(c),-state.transpose,Core.preferFlat(state.key,0));
+  const br=$('#beatRow');
+  if(br){
+    const B=beatsPerBar(), st=startBeats(bar);
+    let h='';
+    bar.forEach((c,i)=>{ if(i===0) return;
+      const lo=st[i-1]+1, hi=i<bar.length-1?st[i+1]-1:B;
+      h+='<span style="color:var(--stand-dim);font-size:14px;direction:rtl">'+esc(plain(T(c)))+' נכנס בפעמה:</span><div class="seg" dir="ltr">';
+      for(let b=2;b<=B;b++){ const dis=b<lo||b>hi; h+='<button data-i="'+i+'" data-b="'+b+'" aria-pressed="'+(st[i]===b)+'"'+(dis?' disabled style="opacity:.35"':'')+'>'+b+'</button>'; }
+      h+='</div>';
+    });
+    br.innerHTML=h;
+    br.querySelectorAll('button[data-b]').forEach(btn=>btn.onclick=()=>{
+      const st2=startBeats(bar);
+      row.bars[bi]=bar.map((c,i)=>plain(c)+(i===0?'':'@'+(i===+btn.dataset.i?+btn.dataset.b:st2[i])));
+      touched(); openBar(sid,gi,ri,bi);
+    });
+  }
+  const commit=()=>{
+    const r=inputToBar(inp.value,back);
+    if(r.bad){setStatus('לא זיהיתי את האקורד: '+r.bad.join(', ')+'. נסה למשל Am7, Bb, D/F#',true,$('#status2'));return false;}
+    if(!r.bar.length) return false;
+    row.bars[bi]=r.bar; touched(); return true;
+  };
+  $('#edOk').onclick=()=>{if(commit()) closeEd();};
+  inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(commit())closeEd();}};
+  $('#edDup').onclick=()=>{row.bars.splice(bi+1,0,bar.slice());touched();openBar(sid,gi,ri,bi);};
+  $('#edMerge').onclick=()=>{const nx=row.bars[bi+1];row.bars[bi]=[...bar,...nx].map(plain).filter((v,i,a)=>i===0||v!==a[i-1]).slice(0,4);row.bars.splice(bi+1,1);touched();openBar(sid,gi,ri,bi);};
+  $('#edSplit').onclick=()=>{row.bars.splice(bi,1,[plain(bar[0])],bar.slice(1).map((c,i)=>i===0?plain(c):c));touched();openBar(sid,gi,ri,bi);};
+  $('#edDel').onclick=()=>{row.bars.splice(bi,1);if(!row.bars.length){g.rows.splice(ri,1);if(!g.rows.length)sec.groups.splice(gi,1);}touched();closeEd();};
+  $('#rpD').onclick=()=>{g.repeat=Math.max(1,g.repeat-1);touched();openBar(sid,gi,ri,bi);};
+  $('#rpU').onclick=()=>{g.repeat=Math.min(16,g.repeat+1);touched();openBar(sid,gi,ri,bi);};
+  if(isPos){
+    const setN=n=>{n=Math.max(1,Math.min(16,n));row.src.nOverride=n;row.bars=Core.quantize(row.src,n,state.opts.meter);touched();openBar(sid,gi,ri,Math.min(bi,row.bars.length-1));};
+    $('#nD').onclick=()=>setN(nNow-1);
+    $('#nU').onclick=()=>setN(nNow+1);
+  }
+}
+function openSec(sid){
+  const sec=secById(sid);
+  $('#edTitle').textContent='שם החלק';
+  const L=state.opts.lang;
+  const types=Object.keys(Core.LABELS[L]);
+  $('#edBody').innerHTML=
+    '<input type="text" id="secIn" value="'+esc(Core.labelOf(sec,L))+'" dir="auto" style="font-family:Kalam,\'Playpen Sans Hebrew\',cursive">'+
+    '<div class="chips">'+types.map(t=>'<button data-t="'+t+'">'+esc(Core.LABELS[L][t])+'</button>').join('')+'</div>'+
+    '<div class="row"><button class="btn main" id="secOk">עדכן</button><button class="btn" id="secDel">הסר את החלק מהשיר</button></div>';
+  $('#ed').classList.add('open');
+  $('#edBody').querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{sec.type=b.dataset.t;sec.custom=null;sec.num=null;touched();closeEd();});
+  $('#secOk').onclick=()=>{const v=$('#secIn').value.trim();sec.custom=v&&v!==Core.LABELS[L][sec.type]?v:null;touched();closeEd();};
+  $('#secDel').onclick=()=>{state.model.sections=state.model.sections.filter(s=>s!==sec);state.model.form=state.model.form.filter(id=>id!==sid);touched();closeEd();};
+}
+function touched(){autosave();render();}
+
+/* ---- settings wiring ---- */
+function seg(id,key,onChange){
+  const el=$(id);
+  const upd=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(String(state.opts[key])===b.dataset.v)));
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{state.opts[key]=key==='cols'?+b.dataset.v:b.dataset.v;upd();store('chart.opts',state.opts);onChange();});
+  upd();
+}
+function wire(){
+  Object.assign(state.opts,load('chart.opts',{}));
+  seg('#meter','meter',rebuildFromSources);
+  seg('#bpl','bpl',()=>{ if(state.parsed) state.parsed.sections.forEach(s=>s.lines.forEach(l=>delete l.nOverride)); rebuildFromSources(); });
+  seg('#view','view',render);
+  seg('#lang','lang',render);
+  seg('#cols','cols',render);
+  const tr=d=>{state.transpose=Math.max(-11,Math.min(11,state.transpose+d));$('#trOut').textContent=(state.transpose>0?'+':'')+state.transpose;render();autosave();};
+  $('#trDown').onclick=()=>tr(-1); $('#trUp').onclick=()=>tr(1);
+  $('#go').onclick=()=>{state.text=$('#src').value;state.reversed=null;state.fromImage=false;state.transpose=0;$('#trOut').textContent='0';state.artist='';state.feel='';convert(false);
+    if(state.model){setStatus('מוכן. בדוק את סדר האקורדים בכוונונים, ולחץ על תיבה כדי לתקן.');$('.sheet-shell').scrollIntoView({behavior:'smooth',block:'start'});}
+    else setStatus('לא מצאתי שורות אקורדים. ודא שהאקורדים כתובים באותיות לועזיות (Am, G, F#m).',true);};
+  $('#demo').onclick=()=>{$('#src').value=DEMO;state.text=DEMO;state.reversed=false;state.transpose=0;$('#trOut').textContent='0';state.artist='';state.feel='';convert(false);};
+  $('#anyfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)onAnyFile(f);};
+  $('#gBtn').onclick=()=>{const r=$('#gRow');r.hidden=!r.hidden;if(!r.hidden)$('#gUrl').focus();};
+  $('#gGo').onclick=()=>driveFlow($('#gUrl').value);
+  $('#gUrl').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();driveFlow($('#gUrl').value);}};
+  $('#src').addEventListener('paste',e=>{
+    const img=pastedImage(e); if(img){e.preventDefault();photoFlow([img]);return;}
+    setTimeout(()=>{const v=$('#src').value.trim(); if(driveId(v)&&v.length<300){driveFlow(v);} else $('#go').click();},0);
+  });
+  document.addEventListener('paste',e=>{
+    const t=e.target; if(t.closest&&(t.closest('textarea,input,[contenteditable]'))) return;
+    const img=pastedImage(e); if(img){e.preventDefault();photoFlow([img]);return;}
+    const txt=e.clipboardData&&e.clipboardData.getData('text/plain'); if(!txt) return;
+    e.preventDefault();
+    if(driveId(txt.trim())&&txt.length<300){driveFlow(txt.trim());return;}
+    $('#src').value=txt; $('#go').click();
+  });
+  const inPanel=$('#src').closest('.panel');
+  inPanel.addEventListener('dragover',e=>{e.preventDefault();});
+  inPanel.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)onAnyFile(f);});
+  $('#copyTxt').onclick=copyText;
+  $('#printBtn').onclick=()=>{try{window.print();}catch(e){} setTimeout(()=>setStatus('אם לא נפתח חלון הדפסה, שמור כתמונה והדפס אותה.',false,$('#status2')),400);};
+  $('#png').onclick=savePng;
+  $('#saveLib').onclick=saveToLib;
+  renderLib();
+}
+
+/* ---- INPUT: any file ---- */
+function busy(msg){$('#status').classList.remove('err');$('#status').innerHTML='<span class="busy"></span> '+esc(msg);}
+function pastedImage(e){
+  const items=e.clipboardData&&e.clipboardData.items; if(!items) return null;
+  for(const it of items){ if(it.kind==='file'&&/^image\//.test(it.type)) return it.getAsFile(); }
+  return null;
+}
+function sniff(u8){
+  if(u8[0]===0x50&&u8[1]===0x4b) return 'docx';
+  if(u8[0]===0x25&&u8[1]===0x50&&u8[2]===0x44&&u8[3]===0x46) return 'pdf';
+  if(u8[0]===0x89&&u8[1]===0x50) return 'png';
+  if(u8[0]===0xff&&u8[1]===0xd8) return 'jpg';
+  return 'text';
+}
+async function onAnyFile(f){
+  const buf=await f.arrayBuffer(); const u8=new Uint8Array(buf);
+  let kind=sniff(u8);
+  if(/^image\//.test(f.type)) kind='img';
+  if(kind==='png'||kind==='jpg') kind='img';
+  try{
+    if(kind==='img') return photoFlow([f]);
+    if(kind==='pdf') return pdfFlow(buf);
+    if(kind==='docx'){ return useText(await docxText(buf),'הקובץ נטען.'); }
+    return useText(new TextDecoder('utf-8').decode(u8),'הקובץ נטען.');
+  }catch(err){ setStatus('לא הצלחתי לקרוא את הקובץ. אפשר לפתוח אותו, לסמן הכל, להעתיק ולהדביק כאן.',true); }
+}
+function useText(text,msg){ $('#src').value=text.replace(/^﻿/,'').replace(/\r\n/g,'\n'); $('#go').click(); if(state.model&&msg) setStatus(msg+' בדוק את סדר האקורדים בכוונונים.'); }
+async function docxText(buf){
+  if(!window.JSZip) throw new Error('nozip');
+  const zip=await JSZip.loadAsync(buf);
+  const xml=await zip.file('word/document.xml').async('string');
+  const doc=new DOMParser().parseFromString(xml,'application/xml');
+  const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const out=[];
+  for(const p of Array.from(doc.getElementsByTagNameNS(W,'p'))){
+    let s='';
+    const walk=n=>{for(const c of Array.from(n.childNodes)){
+      if(c.namespaceURI===W&&c.localName==='t') s+=c.textContent;
+      else if(c.namespaceURI===W&&c.localName==='tab') s+='\t';
+      else if(c.namespaceURI===W&&(c.localName==='br'||c.localName==='cr')) s+='\n';
+      else if(c.childNodes&&c.childNodes.length) walk(c);
+    }};
+    walk(p); out.push(s);
+  }
+  return out.join('\n');
+}
+
+/* ---- PDF ---- */
+async function pdfFlow(buf){
+  if(!window.pdfjsLib){setStatus('קורא ה-PDF לא נטען. נסה לרענן את הדף.',true);return;}
+  busy('קורא את ה-PDF…');
+  try{ pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; }catch(_){}
+  const pdf=await pdfjsLib.getDocument({data:buf,isEvalSupported:false}).promise;
+  const items=[]; let yOff=0;
+  for(let n=1;n<=Math.min(pdf.numPages,6);n++){
+    const page=await pdf.getPage(n); const vp=page.getViewport({scale:1});
+    const tc=await page.getTextContent();
+    tc.items.forEach(it=>{ if(!it.str||!it.str.trim()) return;
+      const x=it.transform[4], y=vp.height-it.transform[5], h=Math.abs(it.transform[3])||it.height||10;
+      items.push({str:it.str,x,w:it.width,y:y+yOff,h}); });
+    yOff+=vp.height+40;
+  }
+  const chars=items.reduce((a,b)=>a+b.str.trim().length,0);
+  if(chars<15){
+    if(!sampleNS){setStatus('זה PDF סרוק (תמונה). קריאה מתמונה זמינה כשהכלי פתוח ב-Claude.',true);return;}
+    const blobs=[];
+    for(let n=1;n<=Math.min(pdf.numPages,3);n++){
+      const page=await pdf.getPage(n); const vp=page.getViewport({scale:2});
+      const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+      await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+      blobs.push(await new Promise(r=>c.toBlob(r,'image/jpeg',0.88)));
+    }
+    return photoFlow(blobs);
+  }
+  applyAt(geomToAt(items),'קראתי את ה-PDF. כדאי לעבור על התיבות.');
+}
+function geomToAt(items){
+  items.sort((a,b)=>a.y-b.y||a.x-b.x);
+  const lines=[];
+  for(const it of items){
+    const L=lines[lines.length-1];
+    if(L&&Math.abs(it.y-L.y)<Math.max(3,it.h*0.45)) L.items.push(it); else lines.push({y:it.y,h:it.h,items:[it]});
+  }
+  const rtl=items.some(i=>/[֐-׿]/.test(i.str));
+  lines.forEach(L=>{
+    L.toks=[];
+    L.items.forEach(it=>{
+      const n=it.str.length||1, cw=it.w/n; const re=/\S+/g; let m;
+      while((m=re.exec(it.str))) L.toks.push({t:m[0],cx:it.x+cw*(m.index+m[0].length/2),heb:/[֐-׿]/.test(m[0])});
+    });
+    L.minX=Math.min(...L.items.map(i=>i.x)); L.maxX=Math.max(...L.items.map(i=>i.x+i.w));
+    const latin=L.toks.filter(k=>!k.heb);
+    const chords=latin.filter(k=>Core.isChord(k.t));
+    const noise=L.toks.filter(k=>!Core.isChord(k.t)&&/^[|>\-<:.()x×\d]+$/i.test(k.t));
+    const hebT=L.toks.filter(k=>k.heb);
+    L.chords=chords;
+    L.header=null;
+    if(chords.length&&hebT.length){ const ht=hebT.map(k=>k.t).join(' '); const hd=Core.headerOf(ht); if(hd) L.header=ht; }
+    L.isChord=chords.length>0&&(chords.length+noise.length+(L.header?hebT.length:0))>=L.toks.length*0.75;
+    L.text=(rtl?L.toks.slice().sort((a,b)=>b.cx-a.cx):L.toks.slice().sort((a,b)=>a.cx-b.cx)).map(k=>k.t).join(' ');
+    if(rtl){ L.text=L.items.slice().sort((a,b)=>b.x-a.x).map(i=>i.str.trim()).join('   '); }
+  });
+  const hs=lines.map(l=>l.h).sort((a,b)=>a-b); const mh=hs[Math.floor(hs.length/2)]||10;
+  const out=[]; let titled=false;
+  const ord=arr=>rtl?arr.slice().sort((a,b)=>b.cx-a.cx):arr.slice().sort((a,b)=>a.cx-b.cx);
+  for(let i=0;i<lines.length;i++){
+    const L=lines[i], prev=lines[i-1];
+    if(prev&&L.y-prev.y>mh*3.2) out.push('');
+    if(!L.isChord){
+      if(!titled&&!out.some(x=>x.startsWith('@'))){
+        titled=true;
+        const am=L.text.match(/(מילים ולחן|מילים|לחן|ביצוע)\s*[:：-]?\s*([^\s].*)$/);
+        if(am){ out.push(L.text.slice(0,am.index).replace(/[:\s]+$/,'').trim()||L.text); out.push('by: '+am[2].replace(/^[:\s]+/,'').trim()); }
+        else out.push(L.text);
+        continue;
+      }
+      if(Core.headerOf(L.text)) out.push(L.text);
+      continue;
+    }
+    if(!titled){titled=true;out.push('');}
+    if(L.header) out.push(L.header);
+    const next=lines[i+1];
+    const nextLyric=next&&!next.isChord&&!Core.headerOf(next.text)&&(next.y-L.y)<mh*2.6;
+    if(nextLyric&&!L.header){
+      const span=Math.max(1,next.maxX-next.minX);
+      const pairs=ord(L.chords).map(k=>{let f=rtl?(next.maxX-k.cx)/span:(k.cx-next.minX)/span;f=Math.max(0,Math.min(.99,f));return Core.norm(k.t)+':'+f.toFixed(2);});
+      out.push('@ '+pairs.join(' ')); out.push(next.text); i++;
+    } else {
+      out.push('@@ '+ord(L.chords).map(k=>Core.norm(k.t)).join(' '));
+    }
+  }
+  return out.join('\n');
+}
+
+/* ---- Google Docs / Drive (only inside Claude) ---- */
+function driveId(s){ if(!s) return null; const m=s.match(/(?:docs|drive)\.google\.com\/[^\s]*?(?:\/d\/|[?&]id=)([a-zA-Z0-9_-]{20,})/); return m?m[1]:null; }
+function findB64(o,depth){
+  depth=depth||0; if(depth>5||o==null) return null;
+  if(typeof o==='string'){ const t=o.replace(/\s/g,''); return (t.length>40&&/^[A-Za-z0-9+/=_-]+$/.test(t))?t:null; }
+  if(Array.isArray(o)){ for(const v of o){const r=findB64(v,depth+1); if(r) return r;} return null; }
+  if(typeof o==='object'){
+    for(const k of ['content','data','base64','base64Content','body','blob','file']){ if(k in o){const r=findB64(o[k],depth+1); if(r) return r;} }
+    for(const v of Object.values(o)){const r=findB64(v,depth+1); if(r) return r;}
+  }
+  return null;
+}
+function b64bytes(b){ b=b.replace(/-/g,'+').replace(/_/g,'/'); const bin=atob(b); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return u; }
+function driveErr(err){
+  const c=err&&err.code;
+  if(c==='server_not_connected') return 'Google Drive לא מחובר. חבר אותו ב-claude.ai: הגדרות ← מחברים, ואז נסה שוב.';
+  if(c==='needs_reauth') return 'צריך לחבר מחדש את Google Drive בהגדרות ← מחברים ב-claude.ai.';
+  if(c==='not_in_manifest'||c==='approval_required'||c==='consent_required') return 'הכלי צריך את אישורך לגשת לדרייב. לחץ שוב ואשר את הבקשה.';
+  if(c==='selection_required') return 'יש לך יותר מחיבור אחד לדרייב. בחר אחד בחלון שנפתח, ונסה שוב.';
+  if(c==='tool_error') return 'הדרייב לא מצא את הקובץ. ודא שהקישור נכון ושהקובץ נמצא בחשבון הגוגל שמחובר ל-Claude.';
+  if(c==='server_unavailable') return 'הדרייב לא עונה כרגע. נסה שוב בעוד רגע.';
+  return 'לא הצלחתי לטעון מהדרייב. אפשר לפתוח את המסמך, להעתיק הכל ולהדביק כאן.';
+}
+async function driveFlow(url){
+  const id=driveId(url||'');
+  if(!id){setStatus('זה לא נראה כמו קישור לגוגל דוקס או לדרייב. העתק את הקישור מכפתור "שיתוף" או משורת הכתובת.',true);return;}
+  if(!mcpNS){setStatus('טעינה מהדרייב זמינה כשהכלי פתוח ב-Claude. בינתיים: פתח את המסמך, העתק הכל והדבק כאן.',true);return;}
+  busy('טוען מהדרייב…');
+  try{
+    const res=await mcpNS.callTool('Google Drive','download_file_content',{fileId:id,exportMimeType:'text/plain'});
+    const b=findB64(res.payload)||findB64(res.structuredContent)||findB64(res.content);
+    if(b){
+      const u8=b64bytes(b); const kind=sniff(u8);
+      if(kind==='docx') return useText(await docxText(u8.buffer),'נטען מהדרייב.');
+      if(kind==='pdf') return pdfFlow(u8.buffer);
+      if(kind==='png'||kind==='jpg') return photoFlow([new Blob([u8],{type:kind==='png'?'image/png':'image/jpeg'})]);
+      return useText(new TextDecoder('utf-8').decode(u8),'נטען מהדרייב.');
+    }
+    const r2=await mcpNS.callTool('Google Drive','read_file_content',{fileId:id});
+    const txt=typeof r2.payload==='string'?r2.payload:(r2.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n');
+    if(!txt.trim()) throw {code:'tool_error'};
+    useText(txt,'נטען מהדרייב.');
+  }catch(err){ setStatus(driveErr(err),true); }
+}
+
+/* ---- PHOTO via Claude (only inside Claude) ---- */
+async function shrink(file){
+  const img=await createImageBitmap(file);
+  const max=1800, sc=Math.min(1,max/Math.max(img.width,img.height));
+  const c=document.createElement('canvas'); c.width=Math.round(img.width*sc); c.height=Math.round(img.height*sc);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return await new Promise(r=>c.toBlob(r,'image/jpeg',0.88));
+}
+const PHOTO_PROMPT=`This image shows a song sheet: chord symbols written above lyric lines (Hebrew or English). It may also have a title, author, and section headers such as פתיחה, בית, פזמון, גשר, מעבר, סולו, סיום (or Intro, Verse, Chorus...). If there are several images, they are consecutive pages of one song.
+Transcribe it as plain text in this exact layout, which a program will parse:
+- First line: the song title. If an author is shown, put it on the second line prefixed with "by: ".
+- For each chord line that has a lyric line under it: write "@ " followed by pairs "Chord:fraction", in PLAYING ORDER (for Hebrew songs, playing order is read from RIGHT to LEFT on the page). fraction (0.00-0.99) is how far along the lyric line, in reading direction, the chord sits (0 = where reading of the line begins: the right edge for Hebrew). Example: "@ Gm:0.00 Dm:0.55 F:0.85". On the next line write the lyric line exactly as written.
+- A chord-only line (intro, interlude, no lyric under it): write "@@ " then the chords in playing order separated by spaces; use " | " between bars if bar lines are drawn.
+- A section header: write it alone on its own line, e.g. "פתיחה" or "פזמון". If a header shares a line with chords, write the header line and then the "@@ " line.
+- Use "b" for flat and "#" for sharp. Ignore arrows and decorations. Put a blank line between stanzas if the page shows a gap.
+Return only the transcription, no commentary.`;
+async function photoFlow(files){
+  if(!sampleNS){setStatus('קריאה מצילום זמינה רק בגרסת הכלי שבתוך Claude. כאן אפשר להדביק טקסט או להעלות PDF/וורד.',true);return;}
+  busy('קורא את הדף מהתמונה…');
+  try{
+    const blobs=[]; for(const f of files) blobs.push(await shrink(f));
+    const res=await sampleNS(PHOTO_PROMPT,{images:blobs,modelTier:'default'});
+    applyAt(res.text||'','קראתי את הדף. כדאי לעבור על התיבות, הקריאה מתמונה לא תמיד מושלמת.');
+  }catch(err){
+    if(err&&err.code==='not_granted'){ sampleNS=null; setStatus('קריאה מתמונה לא אושרה כאן. אפשר להדביק טקסט.',true);}
+    else if(err&&err.code==='rate_limited') setStatus('יותר מדי בקשות ברגע זה. נסה שוב בעוד דקה.',true);
+    else setStatus('לא הצלחתי לקרוא את התמונה. נסה צילום חד וישר יותר, או הדבק את הטקסט.',true);
+  }
+}
+function applyAt(atText,msg){
+  const conv=fromAt(atText);
+  if(!conv.parsed.sections.length){setStatus('לא מצאתי אקורדים בקובץ. ודא שהאקורדים כתובים באותיות לועזיות.',true);return;}
+  $('#src').value=conv.text;
+  state.text=conv.text; state.reversed=false; state.fromImage=true; state.transpose=0; $('#trOut').textContent='0'; state.feel='';
+  state.parsed=conv.parsed; state.model=Core.build(state.parsed,state.opts);
+  state.title=conv.title||''; state.artist=conv.artist||''; state.key=Core.guessKey(state.model);
+  renderOrder(); render(); autosave();
+  setStatus(msg);
+  $('.sheet-shell').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function fromAt(txt){
+  const lines=txt.split(/\r?\n/).map(l=>l.replace(/\s+$/,''));
+  let title='',artist='';let i=0;
+  while(i<lines.length&&!lines[i].trim()) i++;
+  if(i<lines.length&&!lines[i].startsWith('@')){title=lines[i].trim();i++;}
+  if(i<lines.length&&/^by:/i.test(lines[i].trim())){artist=lines[i].trim().replace(/^by:\s*/i,'');i++;}
+  const sections=[];let cur=null;const plain=[title,artist&&('מילים ולחן: '+artist),''].filter(x=>x!==false);
+  const newSec=(type,explicit)=>{cur={type,num:null,explicit,lines:[]};sections.push(cur);};
+  for(;i<lines.length;i++){
+    const l=lines[i].trim();
+    if(!l){ if(cur&&cur.lines.length) cur=null; plain.push(''); continue; }
+    if(l.startsWith('@@')){
+      const body=l.slice(2).trim();
+      let bars=body.includes('|')?body.split('|').map(p=>p.trim().split(/\s+/).filter(Core.isChord).map(Core.norm)).filter(b=>b.length):body.split(/\s+/).filter(Core.isChord).map(c=>[Core.norm(c)]);
+      const rm=body.match(/[x×X]\s?(\d+)|(\d+)\s?[x×X]/);
+      if(!cur) newSec(null,false);
+      cur.lines.push({kind:'bars',bars,repeat:rm?parseInt(rm[1]||rm[2]):1});
+      plain.push(bars.map(b=>b.join(' ')).join(' | '));
+      continue;
+    }
+    if(l.startsWith('@')){
+      const pairs=l.slice(1).trim().split(/\s+/).map(p=>{const k=p.lastIndexOf(':');return k>0?{c:Core.norm(p.slice(0,k)),p:parseFloat(p.slice(k+1))}:null;}).filter(x=>x&&Core.isChord(x.c)&&!isNaN(x.p));
+      pairs.sort((a,b)=>a.p-b.p);
+      const lyr=(lines[i+1]||'').trim();
+      if(!cur) newSec(null,false);
+      else if(['intro','interlude','solo','outro'].includes(cur.type)&&cur.lines.length&&cur.lines.every(x=>x.kind==='bars')) newSec(null,false);
+      const rm=lyr.match(/[x×X]\s?(\d+)\)?\s*$|(\d+)\s?[x×X]\)?\s*$/);
+      cur.lines.push({kind:'pos',chords:pairs.map(p=>({c:p.c,p:Math.max(0,Math.min(.99,p.p))})),lyricLen:lyr.length||20,repeat:rm?parseInt(rm[1]||rm[2]):1,lyric:lyr});
+      const W=Math.max(24,lyr.length);let cl='';pairs.forEach(p=>{const at=Math.round(p.p*W);if(cl.length<at)cl+=' '.repeat(at-cl.length);else if(cl.length)cl+=' ';cl+=p.c;});
+      plain.push(cl); if(lyr){plain.push(lyr);i++;}
+      continue;
+    }
+    const hd=Core.headerOf(l);
+    if(hd){newSec(hd.type,true);if(hd.num)cur.num=hd.num;plain.push(l);continue;}
+    plain.push(l);
+  }
+  return {title,artist,text:plain.join('\n'),parsed:{title,sections:sections.filter(s=>s.lines.length||s.explicit)}};
+}
+
+/* ---- export ---- */
+function chartText(){
+  const M=state.model; if(!M) return '';
+  const L=state.opts.lang; const byId=Object.fromEntries(M.sections.map(s=>[s.id,s]));
+  const fp=[];M.form.forEach(id=>{const l=fp[fp.length-1];if(l&&l.id===id)l.n++;else fp.push({id,n:1});});
+  let t=(state.title||'')+(state.artist?' – '+state.artist:'')+'\n';
+  t+='Key: '+keyShown()+'   '+state.opts.meter+(state.feel?'   Feel: '+state.feel:'')+'\n';
+  t+=(L==='he'?'מבנה: ':'Form: ')+fp.map(p=>Core.labelOf(byId[p.id],L)+(p.n>1?' x'+p.n:'')).join(' > ')+'\n';
+  const order=state.opts.view==='full'?M.form.map(id=>byId[id]):M.sections;
+  order.forEach(sec=>{
+    t+='\n['+Core.labelOf(sec,L)+']\n';
+    sec.groups.forEach(g=>{
+      const bars=[];g.rows.forEach(r=>r.bars.forEach(b=>bars.push(barToInput(b))));
+      for(let i=0;i<bars.length;i+=4){
+        const first=i===0, last=i+4>=bars.length;
+        t+=(first&&g.repeat>1?'|: ':'| ')+bars.slice(i,i+4).join(' | ')+(last&&g.repeat>1?' :| x'+g.repeat:' |')+'\n';
+      }
+    });
+  });
+  return t;
+}
+async function copyText(){
+  const t=chartText(); if(!t){setStatus('אין עדיין צ\'ארט להעתיק.',true,$('#status2'));return;}
+  try{await navigator.clipboard.writeText(t);setStatus('הועתק. אפשר להדביק בוואטסאפ.',false,$('#status2'));}
+  catch(e){
+    const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+    let ok=false;try{ok=document.execCommand('copy');}catch(_){}
+    ta.remove(); setStatus(ok?'הועתק. אפשר להדביק בוואטסאפ.':'ההעתקה נחסמה בדפדפן הזה.',!ok,$('#status2'));
+  }
+}
+async function savePng(){
+  if(!window.html2canvas) return;
+  state.sel=null; render();
+  setStatus('',false,$('#status2')); $('#status2').innerHTML='<span class="busy"></span> מכין תמונה…';
+  try{
+    const el=$('#sheet');
+    const prev=el.style.width; el.style.width='820px';
+    await document.fonts.ready;
+    const canvas=await html2canvas(el,{scale:2,backgroundColor:'#fdfcf8',useCORS:true});
+    el.style.width=prev;
+    const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));
+    const name=((state.title||'chart').replace(/[\\/:*?"<>|]/g,'').trim()||'chart')+'.png';
+    if(downloadsNS){ await downloadsNS.save({filename:name,data:blob}); }
+    else { const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000); }
+    setStatus('נשמר.',false,$('#status2'));
+  }catch(err){
+    $('#sheet').style.width='';
+    if(err&&err.code==='declined') setStatus('השמירה בוטלה.',false,$('#status2'));
+    else setStatus('לא הצלחתי לשמור תמונה. אפשר להעתיק כטקסט או לצלם מסך.',true,$('#status2'));
+  }
+}
+
+/* ---- library + autosave ---- */
+function snapshot(){return {text:state.text,reversed:state.reversed,parsed:state.parsed,model:state.model,transpose:state.transpose,title:state.title,artist:state.artist,key:state.key,feel:state.feel,opts:{...state.opts},t:Date.now()};}
+function restore(s){
+  Object.assign(state,{text:s.text||'',reversed:s.reversed,parsed:s.parsed,model:s.model,transpose:s.transpose||0,title:s.title||'',artist:s.artist||'',key:s.key||'',feel:s.feel||''});
+  if(s.opts) Object.assign(state.opts,s.opts);
+  $('#src').value=state.text; $('#trOut').textContent=(state.transpose>0?'+':'')+state.transpose;
+  ['#meter','#bpl','#view','#lang','#cols'].forEach(id=>$(id).querySelectorAll('button').forEach(b=>{const k=id.slice(1);b.setAttribute('aria-pressed',String(String(state.opts[k])===b.dataset.v));}));
+  renderOrder(); render();
+}
+function autosave(){store('chart.current',snapshot());}
+function saveToLib(){
+  if(!state.model){setStatus('אין עדיין צ\'ארט לשמור.',true,$('#status2'));return;}
+  const lib=load('chart.lib',[]); const name=state.title||'שיר ללא שם';
+  const i=lib.findIndex(x=>x.title===name); const snap=snapshot();
+  if(i>=0) lib[i]=snap; else lib.unshift(snap);
+  store('chart.lib',lib); renderLib(); setStatus('נשמר ברשימה: '+name,false,$('#status2'));
+}
+function renderLib(){
+  const lib=load('chart.lib',[]); const ul=$('#lib');
+  if(!lib.length){ul.innerHTML='<li class="lib-empty">עוד אין שירים שמורים. השירים נשמרים בדפדפן הזה בלבד.</li>';return;}
+  ul.innerHTML=lib.map((s,i)=>'<li><button class="open" data-i="'+i+'" dir="auto">'+esc(s.title||'שיר ללא שם')+(s.artist?' <span style="color:var(--stand-dim)">– '+esc(s.artist)+'</span>':'')+'</button><button class="del" data-i="'+i+'" aria-label="מחק"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></li>').join('');
+  ul.querySelectorAll('.open').forEach(b=>b.onclick=()=>{restore(lib[+b.dataset.i]);setStatus('נטען.',false,$('#status2'));$('.sheet-shell').scrollIntoView({behavior:'smooth'});});
+  ul.querySelectorAll('.del').forEach(b=>b.onclick=()=>{
+    if(b.dataset.armed){lib.splice(+b.dataset.i,1);store('chart.lib',lib);renderLib();}
+    else{b.dataset.armed='1';b.style.color='var(--tape)';b.setAttribute('aria-label','לחץ שוב למחיקה');setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.style.color='';}},2500);}
+  });
+}
+
+/* ---- demo (original lyrics) ---- */
+const DEMO=`שיר לדוגמה
+פתיחה: Am F C G
+
+Am         F
+אני הולך בשביל של עננים
+C              G
+ושומע את הרוח מנגנת
+Am         F
+אני הולך בשביל של עננים
+C        G       E7
+ומחכה שהבוקר יבוא
+
+פזמון
+F       G        C      Am
+יבוא יבוא האור אל החלון
+F         G           E7
+יבוא ויפתח את הלב
+
+Am         F
+ובערב אני חוזר אל הבית
+C              G
+והשקט מתיישב לידי
+Am         F
+ובערב אני חוזר אל הבית
+C        G       E7
+ומחכה שהבוקר יבוא
+
+פזמון x2
+
+סיום: Am F E7 Am`;
+
+/* ---- init ---- */
+wire();
+const cur=load('chart.current',null);
+if(cur&&cur.text){restore(cur);} else render();
+(async()=>{
+  for(let t=0;t<50&&!(window.claude&&window.claude.use);t++) await new Promise(r=>setTimeout(r,100));
+  try{ if(window.claude&&window.claude.use){
+    const s=await window.claude.use('sample');
+    if(s){ try{const lim=s.limits?await s.limits():{images:true}; if(lim&&lim.images){sampleNS=s;}}catch(_){ } }
+    downloadsNS=await window.claude.use('downloads'); render();
+    mcpNS=await window.claude.use('mcp'); if(mcpNS) $('#gBtn').hidden=false;
+  }}catch(e){}
+})();
+</script>
+</body>
+</html>
